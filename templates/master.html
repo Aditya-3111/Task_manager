@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Master - Task Manager</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <script
+      src="https://kit.fontawesome.com/a2d9b6b7e0.js"
+      crossorigin="anonymous"
+    ></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <style>
+      :root {
+        --bg: #f7fbff;
+        --card: #fff;
+        --muted: #6b7280;
+        --accent: linear-gradient(135deg, #6a11cb, #2575fc);
+        --accent-btn: #6a11cb;
+      }
+      body {
+        background: var(--bg);
+        font-family: Inter, Arial;
+        padding: 20px;
+      }
+      .topbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 18px;
+        flex-wrap: wrap;
+        height: 80px;
+        width: 1500px;
+        background-color: rgb(161, 236, 238);
+        border: 3px blueviolet;
+      }
+      .container-grid {
+        display: flex;
+        gap: 18px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        background-color: white;
+        width: 1500px;
+        /*border: 5px solid rgb(102, 156, 211);*/
+        border-width: 2px;
+      }
+
+      .left {
+        flex: 0 1 300px;
+      }
+      .right {
+        flex: 1 1 60%;
+      }
+      .card-modern {
+        background: var(--card); /*border-radius:12px;*/
+        padding: 16px;
+        box-shadow: 0 10px 24px rgba(20, 25, 60, 0.06);
+         background-color: #e6e8f8;
+        border: 5px solid rgb(102, 156, 211);
+        border-width: 2px;
+      }
+      .task-card {
+        display: flex;
+        justify-content: space-between;
+        gap: 8%;
+        padding: 12px;
+        margin-bottom: 12px;
+        border-radius: 10px;
+        background: linear-gradient(180deg, #fff, #fbfdff);
+      }
+      .small-muted {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .btn-gradient {
+        /*background:var(--accent-btn);*/
+        color: rgb(243, 236, 236);
+        border: none;
+        background: linear-gradient(135deg, #6a11cb, #2575fc);
+        border-radius: 14px;
+      }
+      .search-input {
+        margin-bottom: 12px;
+      }
+      .mb-0 {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 40px;
+      }
+      button {
+        margin-right: 20px;
+        /*background: linear-gradient(135deg, #6a11cb, #2575fc);*/
+            background:linear-gradient(135deg,#9adb71,#4268a6);
+      }
+      .a {
+        background: rgb(178, 33, 33);
+      }
+      .btn-sm {
+        color: black;
+        font-family: Georgia, serif;
+      }
+      .btn-outline-danger {
+        background-color: transparent;
+        border: 1px solid red;
+        background-color: rgb(226, 94, 94);
+        transition: 0.3s;
+      }
+      .btn-outline-secondary {
+        color: #f8f0f0;
+        border: 1px solid #be1616;
+        padding: 6px 12px;
+        background:linear-gradient(135deg,#d86571,#d81f1f);
+        text-decoration: none;
+        border-radius: 14px;
+        transition: 0.3s ease;
+      }
+
+      .btn-outline-secondary:hover {
+        background-color: #ea3636;
+        color: white;
+      }
+      .model-dialog {
+        height: 800px;
+        background: #be1616;
+      }
+      .modal-content {
+        height: 280px;
+        width: 360px;
+        background: var(--card);
+        border-radius: 25px;
+        padding: 28px;
+        box-shadow: 0 12px 30px rgba(23, 23, 60, 0.08);
+        background-color: #e6ddf0;
+        border-width: 5px;
+        border: 3px solid rgb(105, 78, 130);
+        box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        backdrop-filter: blur(10px);
+      }
+      .form-control {
+        margin: 7px;
+      }
+      .btn {
+        border-radius: 30px;
+      }
+      .btn:hover {
+        color: black;
+      }
+      .Master {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-left: 600px;
+      }
+      @media (max-width: 900px) {
+        .task-card {
+          flex-direction: column;
+          gap: 8px;
+        }
+        .left {
+          order: 2;
+        }
+        .right {
+          order: 1;
+        }
+      }
+      .btn-gradient{
+       background:linear-gradient(135deg,#9adb71,#4268a6);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="topbar">
+      <div class="Master">
+        <h3 class="mb-0">Master Panel</h3>
+        <!-- <div class="small-muted">Overview of all tasks</div>-->
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="/logout" class="btn btn-outline-secondary">Logout</a>
+        <button class="btn btn-gradient" onclick="openCreateAdmin()">
+          Create Admin
+        </button>
+      </div>
+    </div>
+<!---------------------------------------------------------------------------------------------------------------------------------->
+    <div class="container-grid">
+      <div class="left">
+        <div class="card-modern">
+          <h2>Admins</h2>
+          <hr />
+          {% for admin in admins %}
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>
+              <div><strong>{{ admin.name }}</strong></div>
+              <div class="small-muted">{{ admin.username }}</div>
+            </div>
+            <div>
+              <button
+                class="btn btn-sm btn-outline-primary"
+                onclick="openEditAdmin('{{ admin.username }}','{{ admin.name }}')"
+              >
+                <i class="fa fa-pen">Edit</i>
+              </button>
+              <a
+                class="btn btn-sm btn-outline-danger"
+                href="/master/delete_admin/{{ admin.username }}"
+                ><i class="fa fa-trash">Delete</i></a
+              >
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="right">
+        <div class="card-modern mb-3">
+          <h5>Search Tasks</h5>
+          <input
+            type="text"
+            id="taskSearch"
+            class="form-control search-input"
+            placeholder="Search by Admin or User"
+            onkeyup="filterTasks()"
+          />
+          <h5>All Tasks</h5>
+          <div id="taskList">
+            {% for t in tasks %}
+            <div
+              class="task-card"
+              data-assign_by="{{ t.assign_by }}"
+              data-assign_to="{{ t.assign_to }}"
+            >
+              <div style="flex: 1 1 60%">
+                <h6 class="mb-1">{{ t.task }}</h6>
+                <div class="small-muted">
+                  By <strong>{{ t.assign_by }}</strong> • Assigned to:
+                  <strong>{{ t.assign_to }}</strong> • Deadline: {{ t.deadline
+                  }}
+                </div>
+                <div class="mt-2">
+                  {% for h in t.history %}
+                  <div
+                    style="
+                      border-left: 3px solid #eef2ff;
+                      padding-left: 10px;
+                      margin-bottom: 6px;
+                    "
+                  >
+                    <div>
+                      <strong>{{ h.assign_to }}</strong>
+                      <span class="small-muted">at {{ h.assign_date }}</span>
+                    </div>
+                    <div class="small-muted">
+                      Completed: {{ 'Yes' if h.completed else 'No' }} {% if
+                      h.completed %} • {{ h.completion_time }}{% endif %}
+                    </div>
+                    <div class="small-muted">
+                      Rejected: {{ 'Yes' if h.rejected else 'No' }} {% if
+                      h.rejected %} • {{ h.reject_reason }}{% endif %}
+                    </div>
+                  </div>
+                  {% endfor %}
+                </div>
+              </div>
+              <div style="flex: 0 1 30%; text-align: right">
+                <div class="mb-2">
+                  {% if t.completed %}<span class="badge bg-success"
+                    >Completed</span
+                  >
+                  {% elif t.rejected %}<span class="badge bg-danger"
+                    >Rejected</span
+                  >
+                  {% else %}<span class="badge bg-warning text-dark"
+                    >In Progress</span
+                  >{% endif %}
+                </div>
+                <div class="d-flex flex-column align-items-end gap-2">
+                  {% if t.completed %}
+                  <button
+                    class="btn btn-sm btn-outline-primary"
+                    onclick="openFeedbackModal('{{ t.id }}')"
+                  >
+                    <i class="fa fa-comments"></i> Feedback ({{
+                    t.feedbacks|length }})
+                  </button>
+                  {% endif %}
+                  <button
+                     class="btn btn-sm btn-outline-info"
+                      onclick="openWorkChart('{{ t.id }}', '{{ t.task }}')">
+                    <i class="fa fa-chart-pie"></i> Time Chart
+                    </button>
+                </div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modals: create/edit admin, feedback, chart --;------------------------------------------------------------------------->
+    <div class="modal fade" id="createAdminModal">
+      <div class="modal-dialog">
+        <div class="modal-content p-3">
+          <h3>Create Admin</h3>
+          <form method="POST" action="/master/create_admin" autocomplete="off">
+            <input
+              class="form-control mb-2"
+              name="username"
+              placeholder="Username"
+              required
+            />
+            <input
+              class="form-control mb-2"
+              name="name"
+              placeholder="Name"
+              required
+            />
+            <input
+              class="form-control mb-2"
+              name="password"
+              placeholder="Password"
+              required
+              type="password"
+              autocomplete="new-password"
+            />
+            <div class="text-end">
+              <button
+                class="btn btn-secondary"
+                type="button"
+                data-bs-dismiss="modal"
+              >
+                Cancel
+              </button>
+              <button class="btn btn-gradient" type="submit">Create</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal fade" id="editAdminModal">
+      <div class="modal-dialog">
+        <div class="modal-content p-3">
+          <h5>Edit Admin</h5>
+          <form method="POST" action="/master/edit_admin" autocomplete="off">
+            <input type="hidden" name="old_username" id="edit_old_username" />
+            <input
+              class="form-control mb-2"
+              name="username"
+              id="edit_username"
+              placeholder="Username"
+              required
+            />
+            <input
+              class="form-control mb-2"
+              name="name"
+              id="edit_name"
+              placeholder="Name"
+              required
+            />
+            <input
+              class="form-control mb-2"
+              type="password"
+              name="password"
+              placeholder="New password (leave blank to keep)"
+              autocomplete="new-password"
+            />
+            <div class="text-end">
+              <button
+                class="btn btn-secondary"
+                type="button"
+                data-bs-dismiss="modal"
+              >
+                Cancel
+              </button>
+              <button class="btn btn-gradient" type="submit">Save</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal fade" id="feedbackModal">
+      <div class="modal-dialog modal-xl">
+        <div class="modal-content p-3">
+          <h5>Feedback</h5>
+          <div class="row">
+            <div class="col-md-6">
+              <div
+                id="feedbackList"
+                style="max-height: 420px; overflow: auto"
+              ></div>
+            </div>
+            <div class="col-md-6">
+              <form id="feedbackForm" method="POST">
+                <textarea
+                  class="form-control mb-2"
+                  name="feedback"
+                  id="feedbackText"
+                  placeholder="Write feedback..."
+                ></textarea>
+                <div class="text-end">
+                  <button
+                    class="btn btn-secondary"
+                    type="button"
+                    data-bs-dismiss="modal"
+                  >
+                    Close
+                  </button>
+                  <button
+                    class="btn btn-gradient"
+                    id="feedbackSubmitBtn"
+                    type="submit"
+                  >
+                    Submit Feedback
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal fade" id="workChartModal">
+      <div class="modal-dialog modal-xl">
+        <div class="modal-content p-3">
+          <h5 id="chartTitle">Work Chart</h5>
+          <canvas id="workChart" style="max-height: 420px"></canvas>
+          <div class="text-end mt-3">
+            <button
+              class="btn btn-secondary"
+              type="button"
+              data-bs-dismiss="modal"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+          const createAdminModal = new bootstrap.Modal(document.getElementById('createAdminModal'));
+          const editAdminModal = new bootstrap.Modal(document.getElementById('editAdminModal'));
+          const feedbackModal = new bootstrap.Modal(document.getElementById('feedbackModal'));
+          const workChartModal = new bootstrap.Modal(document.getElementById('workChartModal'));
+          let chartInstance = null; // store chart instance so we can destroy it later
+
+
+          function openCreateAdmin(){ createAdminModal.show(); }
+          function openEditAdmin(u,n){
+            document.getElementById('edit_old_username').value = u;
+            document.getElementById('edit_username').value = u;
+            document.getElementById('edit_name').value = n;
+            editAdminModal.show();
+          }
+
+          function openFeedbackModal(taskId){
+            currentFeedbackTaskId = taskId;
+            const t = window.__MASTER_TASKS.find(x=>x.id===taskId);
+            const list = document.getElementById('feedbackList');
+            list.innerHTML = '';
+            if(t && t.feedbacks && t.feedbacks.length){
+              t.feedbacks.slice().reverse().forEach(f=>{
+                const el = document.createElement('div');
+                el.className='mb-2 p-2';
+                el.innerHTML = `<div><strong>${f.by}</strong> <span class="small-muted">at ${f.time}</span></div><div>${f.message}</div>`;
+                list.appendChild(el);
+              });
+            } else { list.innerHTML = '<div class="small-muted">No feedback yet.</div>'; }
+            document.getElementById('feedbackForm').action = '/admin/feedback/' + taskId;
+            feedbackModal.show();
+          }
+
+        function openWorkChart(taskId, taskTitle) {
+    console.log("btn-clicked for", taskTitle);
+
+    // 👇 Fetch data from your Flask backend
+    fetch(`/master/get_task/${taskId}`)
+        .then(response => response.json())
+        .then(task => {
+            if (task.error) {
+                alert("Task not found!");
+                return;
+            }
+
+            // Get canvas
+            const ctx = document.getElementById("workChart").getContext("2d");
+
+            // Extract labels and values from work_summary
+            const labels = task.work_summary.map(item => item.user);
+            const data = task.work_summary.map(item => item.hours);
+
+            // Destroy previous chart if exists
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            // Create new pie chart
+            chartInstance = new Chart(ctx, {
+                type: "pie",
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: ["#4caf50", "#2196f3", "#ff9800", "#e91e63", "#9c27b0"]
+                    }]
+                },
+                options: {
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: taskTitle + " - Work Summary"
+                        },
+                        legend: {
+                            position: "bottom"
+                        }
+                    }
+                }
+            });
+
+            // Show the modal
+            workChartModal.show();
+        })
+        .catch(err => {
+            console.error("Error loading chart:", err);
+            alert("Something went wrong while loading the chart.");
+        });
+}
+
+          window.__MASTER_TASKS = [{% for t in tasks %}{"id":"{{t.id}}","task":{{t.task|tojson}},"feedbacks":{{t.feedbacks|tojson}},"history":{{t.history|tojson}}}{% if not loop.last %},{% endif %}{% endfor %}];
+
+          function filterTasks(){
+            const input = document.getElementById('taskSearch').value.toLowerCase();
+            const cards = document.querySelectorAll('#taskList .task-card');
+            cards.forEach(card=>{
+              const assign_by = card.getAttribute('data-assign_by').toLowerCase();
+              const assign_to = card.getAttribute('data-assign_to').toLowerCase();
+              if(assign_by.includes(input) || assign_to.includes(input)){
+                card.style.display = 'flex';
+              } else { card.style.display = 'none'; }
+            });
+          }
+    </script>
+  </body>
+</html>

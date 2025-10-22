@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Admin - Task Manager</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://kit.fontawesome.com/a2d9b6b7e0.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root{
+      --bg:#f5f8fb; --card:#fff; --muted:#6b7280; --accent: linear-gradient(135deg,#6a11cb,#2575fc);
+    }
+    body{
+      background:var(--bg); font-family:Inter,Arial; padding:18px;
+    }
+    .header{
+      display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;
+      border: 2px solid rgb(29, 67, 74);
+      background-color: rgb(50, 167, 213);
+      height: 100px;
+    }
+    h2{
+      margin-left: 10px;
+    }
+    .grid{
+      display:flex; gap:16px; flex-wrap:wrap;
+      margin-top: 30px;
+    }
+    .left{
+      flex:0 1 300px;
+    }
+    .right{
+      flex:1 1 60%;
+    }
+    .card-modern{
+      background:var(--card); border-radius:12px; padding:14px; box-shadow:0 10px 24px rgba(20,25,60,0.06);
+    }
+    .muted{
+      color:var(--muted)
+    }
+    .btn-outline-secondary{
+      background:linear-gradient(135deg,#d86571,#da4d4d);
+      margin-left: 1040px;
+      margin-top: 10px;
+      color: black;
+    }
+     .btn-gradient{
+       height: 38px;
+       width: 120px;
+      background:linear-gradient(135deg,#9adb71,#4268a6);
+      margin-right:20px;
+     }
+     .btn-gradient:hover{
+      color: white;
+     }
+     .btn-outline-primary{background-color: transparent;
+        border: 1px solid rgb(8, 0, 255);
+        background:linear-gradient(135deg,#9adb71,#4268a6);
+        transition: 0.3s;
+        color: black;
+      }
+      .btn-outline-primary:hover{
+        color: white;
+      }
+      .btn-outline-danger {
+        background-color: transparent;
+        border: 1px solid red;
+        background-color: rgb(226, 94, 94);
+        transition: 0.3s;
+        color: black;
+      }
+       .btn-outline-danger:hover{
+        color: white;
+       }
+       .card-modern {
+        background: var(--card); /border-radius:12px;/
+        padding: 16px;
+        box-shadow: 0 10px 24px rgba(20, 25, 60, 0.06);
+        background-color: #dbdef1;
+        border: 5px solid rgb(102, 156, 211);
+        border-width: 2px;
+      }
+    .modal-content {
+      height: 280px;
+      width: 320px;
+      background-color: #e6d9d9;
+    }
+    .text {
+     gap: 20px;
+    }
+    form{
+      margin: 20px;
+    }
+    .btn-secondary{
+     background-color: rgb(226, 94, 94);
+     color: black;
+    }
+     .btn-secondary:hover{
+      color: white;
+      background-color: rgb(226, 94, 94);
+     }
+    @media (max-width:900px){ .left{order:2} .right{order:1} }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h2 class="mb-0">Admin Panel</h2>
+      <!--<div class="muted">Only your tasks are shown here</div>-->
+    </div>
+    <div>
+      <a href="/logout" class="btn btn-outline-secondary">Logout</a>
+    </div>
+     <div class="text-end mt-2"><button class="btn btn-gradient" onclick="openCreateUser()">Create User</button></div>
+  </div>
+<!---------------------------------------------------------------------------------------------------->
+  <div class="grid">
+    <div class="left">
+      <div class="card-modern">
+        <h3>Users</h3>
+        <hr>
+        {% for u in users %}
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <div><strong>{{ u.name }}</strong><br><small class="muted">{{ u.username }}</small></div>
+          <div>
+            <button class="btn btn-sm btn-outline-primary" onclick="openEditUser('{{u.username}}','{{u.name}}')"><i class="fa fa-pen">Edit</i></button>
+            <a class="btn btn-sm btn-outline-danger" href="/admin/delete_user/{{u.username}}"><i class="fa fa-trash">Delete</i></a>
+          </div>
+        </div>
+        {% endfor %}
+        <!--<div class="text-end mt-2"><button class="btn btn-gradient" onclick="openCreateUser()">Create User</button></div>-->
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="card-modern mb-3">
+        <h6>Assign Task</h6>
+        <form method="POST" action="/admin/assign_task" autocomplete="off">
+          <div class="row gy-2">
+            <div class="col-12"><input class="form-control" name="task" placeholder="Task" required></div>
+            <div class="col-md-6"><select class="form-select" name="assign_to" required>{% for u in users %}<option value="{{u.username}}">{{u.username}}</option>{% endfor %}</select></div>
+            <div class="col-md-3"><input type="date" class="form-control" name="deadline" required min="{{ now_date }}"></div>
+            <div class="col-md-3 text-end"><button class="btn btn-gradient">Assign</button></div>
+          </div>
+        </form>
+      </div>
+
+      <div class="card-modern">
+        <h6>Your Tasks</h6>
+        <div style="overflow:auto;">
+        <table class="table">
+          <thead><tr><th>Task</th><th>Assigne to</th><th>Deadline</th><th>Status</th><th>Time</th><th>Feedback</th><th>Action</th></tr></thead>
+          <tbody>
+            {% for t in tasks %}
+            <tr>
+              <td><strong>{{ t.task }}</strong><br><small class="muted">by {{ t.assign_by }}</small></td>
+              <td>{{ t.assign_to }}</td>
+              <td>{{ t.deadline }}</td>
+              <td>
+                {% if t.completed %}<span class="badge bg-success">Completed</span>
+                {% elif t.rejected %}<span class="badge bg-danger">Rejected</span>
+                {% else %}<span class="badge bg-warning text-dark">In Progress</span>{% endif %}
+              </td>
+              <td><a href="javascript:void(0)" onclick="openWorkChart('{{ t.id }}', {{ t.task|tojson }})">{{ t.duration_days }} days</a></td>
+              <td>
+                {% if t.completed %}
+                  <button class="btn btn-sm btn-outline-primary" onclick="openFeedbackModal('{{ t.id }}')">View ({{ t.feedbacks|length }})</button>
+                {% else %}
+                  -
+                {% endif %}
+              </td>
+              <td>
+                <a class="btn btn-sm btn-outline-danger" href="/admin/delete_task/{{ t.id }}">Delete</a>
+                {% if t.rejected %}
+                <!-- only creator admin (this admin) or master can see/reassign; here admin is creator (because tasks list is filtered) -->
+                <form method="POST" action="/admin/reassign_task/{{ t.id }}" style="display:inline-block; margin-left:6px;">
+                  <select name="assign_to" class="form-select form-select-sm" required>
+                    {% for u in users %}<option value="{{u.username}}">{{u.username}}</option>{% endfor %}
+                  </select>
+                  <button class="btn btn-sm btn-gradient mt-1">Reassign</button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modals: create/edit user, feedback, chart --------------------------------------------------------------------------------------->
+  <div class="modal fade" id="createUserModal"><div class="modal-dialog"><div class="modal-content p-3">
+    <h5>Create User</h5>
+    <form method="POST" action="/admin/create_user" autocomplete="off">
+      <input class="form-control mb-2" name="username" placeholder="Username" required>
+      <input class="form-control mb-2" name="name" placeholder="Name" required>
+      <input class="form-control mb-2" name="password" placeholder="Password" required type="password" autocomplete="new-password">
+      <div class="text-end"><button class="btn btn-secondary" data-bs-dismiss="modal" type="button">Cancel</button><button class="btn btn-gradient" type="submit">Create</button></div>
+    </form>
+  </div></div></div>
+
+  <div class="modal fade" id="editUserModal"><div class="modal-dialog"><div class="modal-content p-3">
+    <h5>Edit User</h5>
+    <form method="POST" action="/admin/edit_user" autocomplete="off">
+      <input type="hidden" name="old_username" id="edit_old_username">
+      <input class="form-control mb-2" name="username" id="edit_username" placeholder="Username" required>
+      <input class="form-control mb-2" name="name" id="edit_name" placeholder="Name" required>
+      <input class="form-control mb-2" type="password" name="password" placeholder="New password (leave blank to keep)" autocomplete="new-password">
+      <div class="text-end"><button class="btn btn-secondary" data-bs-dismiss="modal" type="button">Cancel</button><button class="btn btn-gradient" type="submit">Save</button></div>
+    </form>
+  </div></div></div>
+
+  <div class="modal fade" id="feedbackModal"><div class="modal-dialog modal-xl"><div class="modal-content p-3">
+    <h5>Feedback</h5>
+    <div class="row">
+      <div class="col-md-6"><div id="feedbackList" style="max-height:420px; overflow:auto"></div></div>
+      <div class="col-md-6"><form id="feedbackForm" method="POST"><textarea class="form-control mb-2" name="feedback" id="feedbackText" placeholder="Write feedback..."></textarea><div class="text-end"><button class="btn btn-secondary" data-bs-dismiss="modal" type="button">Close</button><button class="btn btn-gradient" id="feedbackSubmitBtn" type="submit">Submit</button></div></form></div>
+    </div>
+  </div></div></div>
+
+  <div class="modal fade" id="workChartModal"><div class="modal-dialog modal-xl"><div class="modal-content p-3">
+    <h5 id="chartTitle">Work Chart</h5>
+    <canvas id="workChart" style="max-height:420px"></canvas>
+    <div class="text-end mt-3"><button class="btn btn-secondary" data-bs-dismiss="modal" type="button">Close</button></div>
+  </div></div></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script>
+    const createUserModal = new bootstrap.Modal(document.getElementById('createUserModal'));
+    const editUserModal = new bootstrap.Modal(document.getElementById('editUserModal'));
+    const feedbackModal = new bootstrap.Modal(document.getElementById('feedbackModal'));
+    const workChartModal = new bootstrap.Modal(document.getElementById('workChartModal'));
+    let currentFeedbackTaskId = null;
+
+    function openCreateUser(){ createUserModal.show(); }
+    function openEditUser(u,n){ document.getElementById('edit_old_username').value = u; document.getElementById('edit_username').value = u; document.getElementById('edit_name').value = n; editUserModal.show(); }
+
+    function openFeedbackModal(taskId){
+      currentFeedbackTaskId = taskId;
+      const t = window.__ADMIN_TASKS.find(x=>x.id===taskId);
+      const list = document.getElementById('feedbackList');
+      list.innerHTML = '';
+      if(t && t.feedbacks && t.feedbacks.length){
+        t.feedbacks.slice().reverse().forEach(f=>{
+          const el = document.createElement('div');
+          el.className='mb-2 p-2';
+          el.innerHTML = <div><strong>${f.by}</strong> <span class="muted">at ${f.time}</span></div><div>${f.message}</div>;
+          list.appendChild(el);
+        });
+      } else { list.innerHTML = '<div class="muted">No feedback yet.</div>'; }
+      document.getElementById('feedbackForm').action = '/admin/feedback/' + taskId;
+      feedbackModal.show();
+    }
+
+    function openWorkChart(taskId, taskTitle){
+      fetch('/task_work_summary/' + taskId).then(r=>r.json()).then(data=>{
+        const labels = data.map(x=>x.user); const values = data.map(x=>x.hours);
+        document.getElementById('chartTitle').textContent = 'Time on: ' + taskTitle;
+        const ctx = document.getElementById('workChart');
+        if(window._chartInstance) window._chartInstance.destroy();
+        window._chartInstance = new Chart(ctx, { type:'pie', data:{labels:labels, datasets:[{data:values}]}, options:{responsive:true, plugins:{legend:{position:'bottom'}}} });
+        workChartModal.show();
+      });
+    }
+
+    window.__ADMIN_TASKS = [{% for t in tasks %}{"id":"{{t.id}}","task":{{t.task|tojson}},"feedbacks":{{t.feedbacks|tojson}}}{% if not loop.last %},{% endif %}{% endfor %}];
+  </script>
+</body>
+</html>
