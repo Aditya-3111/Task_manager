@@ -8,38 +8,109 @@
   <script src="https://kit.fontawesome.com/a2d9b6b7e0.js" crossorigin="anonymous"></script>
   <style>
     :root{
-      --bg:#f7fbff;
-      --card:#fff;
-      --muted:#6b7280;
-      --accent: linear-gradient(135deg,#6a11cb,#2575fc);
-      --btn-gradient: linear-gradient(135deg,#6a11cb,#2575fc);
+      --bg-gradient: linear-gradient(135deg, #ce360c, #5816b3 0%, #cd3693 100%);
+      --card-bg: rgba(255,255,255,0.15);
+      --card-border: rgba(255,255,255,0.3);
+      --shadow: rgba(0,0,0,0.2);
+      --accent-blue: linear-gradient(135deg,#6a11cb,#2575fc,#42a1ff);
+      --accent-red: linear-gradient(135deg,#ff416c,#ff4b2b,#f00000);
+      --text-color: #fff;
+      --muted: #fff;
     }
-    body{background:var(--bg); font-family:Inter,Arial; padding:18px;}
-  
+
+    body{
+      font-family: 'Inter', Arial, sans-serif;
+      padding:18px;
+      background: var(--bg-gradient);
+      color: var(--text-color);
+    }
+
     .header{
       display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;
-      border: 2px solid rgb(29, 67, 74);
-      background-color: rgb(50, 167, 213);
-      height: 100px;
+      padding:0 20px;
+      height:100px;
+      border-radius:16px;
+      background: rgba(255,255,255,0.1);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 8px 24px var(--shadow);
     }
+
     h2{
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-left: 600px;
-      font-weight: bold;
+      margin:0;
+      font-weight:bold;
     }
+
     .task-grid{display:flex; gap:12px; flex-wrap:wrap;}
-    .task-card{flex:1 1 320px; background:var(--card); border-radius:10px; padding:12px; box-shadow:0 8px 18px rgba(20,25,60,0.06);
-     background-color: #c4ddef;}
-    .muted{color:var(--muted)}
-    .btn-gradient{background:var(--btn-gradient); color:#fff;}
-    .btn-outline-secondary{
-        background:linear-gradient(135deg,#d86571,#d81f1f);
-        color: black;
-        margin-right: 60px;
+    
+    .task-card{
+      flex:1 1 320px; 
+      background: var(--card-bg); 
+      border-radius:16px; 
+      padding:16px; 
+      box-shadow:0 12px 36px var(--shadow);
+      border:1px solid var(--card-border);
+      backdrop-filter: blur(12px);
+      transition: transform 0.3s;
     }
-  
+    .task-card:hover { transform: translateY(-2px); }
+
+    .muted{color:var(--muted);}
+
+    /* Buttons */
+    .btn-gradient-blue{
+      background: var(--accent-blue);
+      color:#fff; border:none; border-radius:12px; font-weight:600; transition:0.3s;
+    }
+    .btn-gradient-blue:hover { transform:translateY(-2px); box-shadow:0 0 12px rgba(42,128,255,0.5); }
+
+    .btn-gradient-red{
+      background: var(--accent-red);
+      color:#fff; border:none; border-radius:12px; font-weight:600; font-size:0.85rem; padding:4px 10px; transition:0.3s;
+    }
+    .btn-gradient-red:hover { transform:translateY(-2px); box-shadow:0 0 12px rgba(255,65,108,0.7); }
+
+    .btn-outline-primary{
+      background: transparent;
+      border:1px solid rgba(255,255,255,0.6);
+      color: var(--text-color);
+      border-radius:12px;
+      transition:0.3s;
+    }
+    .btn-outline-primary:hover{
+      background: var(--accent-blue);
+      color:white;
+    }
+
+    .btn-outline-danger{
+      background: transparent;
+      border:1px solid rgba(255,0,0,0.7);
+      color: var(--text-color);
+      border-radius:12px;
+      transition:0.3s;
+    }
+    .btn-outline-danger:hover{
+      background: var(--accent-red);
+      color:white;
+    }
+
+    .form-control, .form-select{
+      border-radius:12px;
+      border:1px solid rgba(255,255,255,0.3);
+      background: rgba(255,255,255,0.05);
+      color:#fff;
+    }
+    .form-control::placeholder { color: rgba(255,255,255,0.6); }
+
+    .modal-content{
+      border-radius:20px;
+      background: var(--card-bg);
+      border:1px solid var(--card-border);
+      backdrop-filter: blur(15px);
+      box-shadow: 0 12px 36px var(--shadow);
+    }
+ .mb-0{
+  color: black;
+ }
     @media (max-width:750px){ .task-card{flex:1 1 100%} }
   </style>
 </head>
@@ -50,7 +121,8 @@
       <h2 class="mb-0">Your Tasks</h2>
       <!--<div class="muted">Tasks assigned to you</div>-->
     </div>
-    <div><a class="btn btn-outline-secondary" href="/logout">Logout</a></div>
+    <><a class="btn btn-outline-secondary" href="/logout">Logout</a>
+     <button onclick="console.log('TEST OK')">TEST</button></div>
   </div>
 
   <!-- SEARCH BAR -->

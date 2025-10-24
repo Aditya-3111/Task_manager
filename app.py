@@ -17,15 +17,15 @@ DB_CONFIG = {
     "user": os.getenv("DB_USER"),
     "password": os.getenv("DB_PASSWORD"),
     "database": os.getenv("DB_NAME"),
-    "raise_on_warnings": True,
+    "raise_on_warnings": False,
     "autocommit": True
 }
 
-USERS_FILE = "users.json"
-TASKS_FILE = "tasks.json"
+
 
 # ---------- DB CONNECTION HELPERS ----------
 def get_conn_without_db():
+
     return mysql.connector.connect(
         host=DB_CONFIG["host"],
         user=DB_CONFIG["user"],
@@ -35,6 +35,7 @@ def get_conn_without_db():
 def get_db():
     return mysql.connector.connect(**DB_CONFIG)
 
+# ---------- INIT DB & MIGRATION ----------
 # ---------- INIT DB & MIGRATION ----------
 def init_db_and_tables():
     # create database if not exists
@@ -111,130 +112,6 @@ def init_db_and_tables():
     cur.close()
     conn.close()
 
-    # migrate JSON if present
-    migrate_json_to_db_if_present()
-
-def migrate_json_to_db_if_present():
-    # Migrate users.json -> users table (insert-ignore)
-    if os.path.exists(USERS_FILE):
-        try:
-            with open(USERS_FILE, "r") as f:
-                users = json.load(f)
-        except Exception:
-            users = []
-        if users:
-            conn = get_db()
-            cur = conn.cursor()
-            for u in users:
-                # password in JSON might already be bcrypt hashed; insert as-is
-                try:
-                    cur.execute("""
-                        INSERT IGNORE INTO users (username, name, password, role)
-                        VALUES (%s, %s, %s, %s)
-                    """, (u.get("username"), u.get("name"), u.get("password"), u.get("role")))
-                except Exception as ex:
-                    print("migrate users error:", ex)
-            conn.commit()
-            cur.close()
-            conn.close()
-        # Optionally keep or remove JSON file. Kept intentionally.
-
-    # Migrate tasks.json -> tasks/history/feedbacks
-    if os.path.exists(TASKS_FILE):
-        try:
-            with open(TASKS_FILE, "r") as f:
-                tasks = json.load(f)
-        except Exception:
-            tasks = []
-        if tasks:
-            conn = get_db()
-            cur = conn.cursor()
-            for t in tasks:
-                tid = t.get("id") or str(uuid.uuid4())
-                # parse deadline and assign_date safely
-                dl = None
-                if t.get("deadline"):
-                    try:
-                        dl = datetime.datetime.strptime(t.get("deadline"), "%Y-%m-%d").date()
-                    except:
-                        dl = None
-                ad = None
-                if t.get("assign_date"):
-                    try:
-                        ad = datetime.datetime.strptime(t.get("assign_date"), "%Y-%m-%d %H:%M:%S")
-                    except:
-                        ad = None
-                try:
-                    cur.execute("""
-                        INSERT IGNORE INTO tasks (id, task, assign_by, assign_to, deadline, assign_date, completed, completion_time, rejected, reject_reason, duration_days)
-                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-                    """, (
-                        tid,
-                        t.get("task"),
-                        t.get("assign_by"),
-                        t.get("assign_to"),
-                        dl,
-                        ad,
-                        1 if t.get("completed") else 0,
-                        t.get("completion_time") if t.get("completion_time") else None,
-                        1 if t.get("rejected") else 0,
-                        t.get("reject_reason"),
-                        int(t.get("duration_days", 0))
-                    ))
-                except Exception as ex:
-                    print("migrate task insert error:", ex)
-
-                # history rows
-                for h in t.get("history", []) if isinstance(t.get("history", []), list) else []:
-                    had = None
-                    if h.get("assign_date"):
-                        try:
-                            had = datetime.datetime.strptime(h.get("assign_date"), "%Y-%m-%d %H:%M:%S")
-                        except:
-                            had = None
-                    try:
-                        cur.execute("""
-                            INSERT INTO history (task_id, assign_by, assign_to, assign_date, completed, completion_time, rejected, reject_reason, duration_hours)
-                            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
-                        """, (
-                            tid,
-                            h.get("assign_by"),
-                            h.get("assign_to"),
-                            had,
-                            1 if h.get("completed") else 0,
-                            h.get("completion_time") if h.get("completion_time") else None,
-                            1 if h.get("rejected") else 0,
-                            h.get("reject_reason"),
-                            float(h.get("duration_hours", 0))
-                        ))
-                    except Exception as ex:
-                        print("migrate history error:", ex)
-
-                # feedbacks
-                for fb in t.get("feedbacks", []) if isinstance(t.get("feedbacks", []), list) else []:
-                    ftime = None
-                    if fb.get("time"):
-                        try:
-                            ftime = datetime.datetime.strptime(fb.get("time"), "%Y-%m-%d %H:%M:%S")
-                        except:
-                            ftime = None
-                    try:
-                        cur.execute("""
-                            INSERT INTO feedbacks (task_id, by_user, message, time)
-                            VALUES (%s,%s,%s,%s)
-                        """, (
-                            tid,
-                            fb.get("by"),
-                            fb.get("message"),
-                            ftime
-                        ))
-                    except Exception as ex:
-                        print("migrate feedback error:", ex)
-            conn.commit()
-            cur.close()
-            conn.close()
-        # kept JSON file intentionally
-
 # Initialize DB
 init_db_and_tables()
 
@@ -264,23 +141,25 @@ def save_users(data):
 def read_tasks():
     conn = get_db()
     cur = conn.cursor(dictionary=True)
+    # fetch tasks without DATE_FORMAT
     cur.execute("""
-        SELECT id, task, assign_by, assign_to,
-               DATE_FORMAT(deadline, '%Y-%m-%d') as deadline,
-               DATE_FORMAT(assign_date, '%Y-%m-%d %H:%i:%s') as assign_date,
-               completed, DATE_FORMAT(completion_time, '%Y-%m-%d %H:%i:%s') as completion_time,
+        SELECT id, task, assign_by, assign_to, deadline, assign_date, completed, completion_time,
                rejected, reject_reason, duration_days
         FROM tasks
     """)
     tasks = cur.fetchall() or []
-    # attach history & feedbacks for each task
+
     for t in tasks:
         tid = t.get("id")
+        if not tid:
+            t["history"] = []
+            t["feedbacks"] = []
+            continue
+
+        # fetch history
         ch = conn.cursor(dictionary=True)
         ch.execute("""
-            SELECT assign_by, assign_to,
-                   DATE_FORMAT(assign_date, '%Y-%m-%d %H:%i:%s') as assign_date,
-                   completed, DATE_FORMAT(completion_time, '%Y-%m-%d %H:%i:%s') as completion_time,
+            SELECT assign_by, assign_to, assign_date, completed, completion_time,
                    rejected, reject_reason, duration_hours
             FROM history WHERE task_id=%s ORDER BY hid ASC
         """, (tid,))
@@ -290,9 +169,9 @@ def read_tasks():
             hist.append({
                 "assign_by": hr.get("assign_by") or "",
                 "assign_to": hr.get("assign_to") or "",
-                "assign_date": hr.get("assign_date") or (t.get("assign_date") or datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+                "assign_date": hr.get("assign_date").strftime("%Y-%m-%d %H:%M:%S") if hr.get("assign_date") else "",
                 "completed": bool(hr.get("completed")),
-                "completion_time": hr.get("completion_time") or "",
+                "completion_time": hr.get("completion_time").strftime("%Y-%m-%d %H:%M:%S") if hr.get("completion_time") else "",
                 "rejected": bool(hr.get("rejected")),
                 "reject_reason": hr.get("reject_reason") or "",
                 "duration_hours": float(hr.get("duration_hours") or 0.0)
@@ -300,9 +179,11 @@ def read_tasks():
         ch.close()
         t["history"] = hist
 
+        # fetch feedbacks
         cf = conn.cursor(dictionary=True)
         cf.execute("""
-            SELECT by_user, message, DATE_FORMAT(time, '%Y-%m-%d %H:%i:%s') as time FROM feedbacks WHERE task_id=%s ORDER BY fid ASC
+            SELECT by_user, message, time
+            FROM feedbacks WHERE task_id=%s ORDER BY fid ASC
         """, (tid,))
         frows = cf.fetchall() or []
         fbs = []
@@ -310,14 +191,23 @@ def read_tasks():
             fbs.append({
                 "by": fr.get("by_user") or "",
                 "message": fr.get("message") or "",
-                "time": fr.get("time") or ""
+                "time": fr.get("time").strftime("%Y-%m-%d %H:%M:%S") if fr.get("time") else ""
             })
         cf.close()
         t["feedbacks"] = fbs
 
+        # format task dates in Python
+        if t.get("deadline"):
+            t["deadline"] = t["deadline"].strftime("%Y-%m-%d")
+        if t.get("assign_date"):
+            t["assign_date"] = t["assign_date"].strftime("%Y-%m-%d %H:%M:%S")
+        if t.get("completion_time"):
+            t["completion_time"] = t["completion_time"].strftime("%Y-%m-%d %H:%M:%S")
+
         t["completed"] = bool(t.get("completed"))
         t["rejected"] = bool(t.get("rejected"))
         t["work_summary"] = compute_work_summary(t)
+
     cur.close()
     conn.close()
     return tasks
@@ -518,14 +408,80 @@ def login_page():
 # ---------- MASTER ----------
 @app.route("/master")
 def master_page():
-    if not session.get("logged_in") or session["role"] != "master":
+    if not session.get("logged_in") or session.get("role") != "master":
         return redirect(url_for("login_page"))
-    users = read_users()
-    admins = [u for u in users if u.get("role") == "admin"]
-    tasks = read_tasks()
-    tasks = [ensure_history_for_task(t) for t in tasks]
+
+    conn = mysql.connector.connect(**DB_CONFIG)
+    cursor = conn.cursor(dictionary=True)
+
+    # fetch all admins for master panel
+    cursor.execute("SELECT username, name, role FROM users WHERE role='admin'")
+    admins = cursor.fetchall() or []
+
+    # fetch all tasks (master sees everything)
+    cursor.execute("""
+        SELECT id, task, assign_by, assign_to,
+               deadline, assign_date, completed, completion_time,
+               rejected, reject_reason, duration_days
+        FROM tasks
+        ORDER BY assign_date DESC
+    """)
+    tasks = cursor.fetchall() or []
+
+    # format dates in Python
+    for t in tasks:
+        if t.get("deadline"):
+            t["deadline"] = t["deadline"].strftime("%Y-%m-%d") if isinstance(t["deadline"], datetime.datetime) else t["deadline"]
+        if t.get("assign_date"):
+            t["assign_date"] = t["assign_date"].strftime("%Y-%m-%d %H:%M:%S") if isinstance(t["assign_date"], datetime.datetime) else t["assign_date"]
+        if t.get("completion_time"):
+            t["completion_time"] = t["completion_time"].strftime("%Y-%m-%d %H:%M:%S") if isinstance(t["completion_time"], datetime.datetime) else t["completion_time"]
+
+        t["completed"] = bool(t.get("completed"))
+        t["rejected"] = bool(t.get("rejected"))
+
+        # optional: fetch history for each task (like admin panel)
+        cursor.execute("""
+            SELECT assign_by, assign_to, assign_date, completed, completion_time,
+                   rejected, reject_reason, duration_hours
+            FROM history WHERE task_id=%s ORDER BY hid ASC
+        """, (t["id"],))
+        hrows = cursor.fetchall() or []
+        history = []
+        for hr in hrows:
+            history.append({
+                "assign_by": hr.get("assign_by") or "",
+                "assign_to": hr.get("assign_to") or "",
+                "assign_date": hr.get("assign_date").strftime("%Y-%m-%d %H:%M:%S") if hr.get("assign_date") else "",
+                "completed": bool(hr.get("completed")),
+                "completion_time": hr.get("completion_time").strftime("%Y-%m-%d %H:%M:%S") if hr.get("completion_time") else "",
+                "rejected": bool(hr.get("rejected")),
+                "reject_reason": hr.get("reject_reason") or "",
+                "duration_hours": float(hr.get("duration_hours") or 0.0)
+            })
+        t["history"] = history
+
+        # optional: fetch feedbacks
+        cursor.execute("SELECT by_user, message, time FROM feedbacks WHERE task_id=%s ORDER BY fid ASC", (t["id"],))
+        frows = cursor.fetchall() or []
+        feedbacks = []
+        for fr in frows:
+            feedbacks.append({
+                "by": fr.get("by_user") or "",
+                "message": fr.get("message") or "",
+                "time": fr.get("time").strftime("%Y-%m-%d %H:%M:%S") if fr.get("time") else ""
+            })
+        t["feedbacks"] = feedbacks
+
+        # optional: work summary
+        t["work_summary"] = compute_work_summary(t)
+
+    cursor.close()
+    conn.close()
+
     now_date = datetime.date.today().isoformat()
     return render_template("master.html", admins=admins, tasks=tasks, now_date=now_date)
+
 
 @app.route("/master/create_admin", methods=["POST"])
 def create_admin():
@@ -592,16 +548,29 @@ def get_task_for_chart(task_id):
 def admin_page():
     if not session.get("logged_in") or session["role"] != "admin":
         return redirect(url_for("login_page"))
-    users = read_users()
-    user_list = [u for u in users if u.get("role") == "user"]
-    tasks = read_tasks()
-    enriched = []
-    for t in tasks:
-        t = ensure_history_for_task(t)
-        if t.get("assign_by") == session["username"]:
-            enriched.append(t)
+
+    conn = mysql.connector.connect(**DB_CONFIG)
+    cursor = conn.cursor(dictionary=True)
+
+    # ✅ users table has NO 'id' → use username, name, role only
+    cursor.execute("SELECT username, name, role FROM users WHERE role='user'")
+    user_list = cursor.fetchall()
+
+    # ✅ tasks table MUST have assign_by field (matching username)
+    cursor.execute("""
+        SELECT id, task, assign_to, assign_by,
+               DATE_FORMAT(deadline, '%Y-%m-%d') AS deadline,
+               completed
+        FROM tasks
+        WHERE assign_by = %s
+    """, (session["username"],))
+    tasks = cursor.fetchall()
+
+    cursor.close()
+    conn.close()
+
     now_date = datetime.date.today().isoformat()
-    return render_template("admin.html", users=user_list, tasks=enriched, now_date=now_date)
+    return render_template("admin.html", users=user_list, tasks=tasks, now_date=now_date)
 
 @app.route("/admin/create_user", methods=["POST"])
 def create_user():
@@ -940,4 +909,4 @@ def task_work_summary(task_id):
     return jsonify(result)
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=False)
